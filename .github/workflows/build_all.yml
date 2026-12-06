@@ -119,7 +119,9 @@ jobs:
             objdump -p ../mcxlabcl/mcxcl.mexw* | grep "DLL Name:"
           elif [[ "$RUNNER_OS" == "macOS" ]]; then
             which mex
-            make mex CC=gcc-12 CXX=g++-12 MEXLINKOPT="-static-libstdc++"
+            # mex links with clang++ and libc++, which ignores -static-libstdc++: jdai, built by g++-12,
+            # needs g++-12's libstdc++, linked statically (the mex code calls jdai through C functions)
+            make mex CC=gcc-12 CXX=g++-12 MEXLINKOPT="-static-libstdc++ $(g++-12 -print-file-name=libstdc++.a)"
             otool -L ../mcxlabcl/mcxcl.mex*
           else
             make mex MEXLINKOPT="-static-libgcc -static-libstdc++ -Wl,-Bstatic -lstdc++ -lpthread -Wl,-Bdynamic" EXTRALIB="-v"
