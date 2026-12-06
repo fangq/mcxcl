@@ -10,7 +10,7 @@
 #################################################################
 
 #CXX=g++
-AR=g++
+AR=$(CXX)       # the C++ compiler links (g++-12 on macOS: jdai needs its libstdc++)
 IOCC=ioc64
 MEX=mex
 DOXY=doxygen
