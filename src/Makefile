@@ -256,7 +256,7 @@ jdai/jdai_impl$(OBJSUFFIX): jdai/jdai.hpp
 ## their compiler: JDAICXX=clang++ for a macOS MATLAB mex, which links with clang++ and libc++ ##
 JDAICXX?=$(CXX)
 mcx_jdata$(OBJSUFFIX) mcx_shapes$(OBJSUFFIX) jdai/jdai_impl$(OBJSUFFIX): %$(OBJSUFFIX): %.cpp
-	$(JDAICXX) $(INCLUDEDIRS) $(CPPOPT) $(HIDEOPT) $(USERCCFLAGS) -c -o $@ $<
+	$(JDAICXX) $(INCLUDEDIRS) $(CPPOPT) -std=c++11 $(HIDEOPT) $(USERCCFLAGS) -c -o $@ $<
 
 ##  Compile .c files  ##
 %$(OBJSUFFIX): %.c
