@@ -253,6 +253,11 @@ mcx_utils$(OBJSUFFIX): mcx_bench.h
 mcx_jdata$(OBJSUFFIX) mcx_shapes$(OBJSUFFIX): mcx_jdata.hpp jdai/jdai.hpp
 jdai/jdai_impl$(OBJSUFFIX): jdai/jdai.hpp
 
+## their compiler: JDAICXX=clang++ for a macOS MATLAB mex, which links with clang++ and libc++ ##
+JDAICXX?=$(CXX)
+mcx_jdata$(OBJSUFFIX) mcx_shapes$(OBJSUFFIX) jdai/jdai_impl$(OBJSUFFIX): %$(OBJSUFFIX): %.cpp
+	$(JDAICXX) $(INCLUDEDIRS) $(CPPOPT) $(HIDEOPT) $(USERCCFLAGS) -c -o $@ $<
+
 ##  Compile .c files  ##
 %$(OBJSUFFIX): %.c
 	$(CC) $(INCLUDEDIRS) $(CCOPT) $(HIDEOPT) $(USERCCFLAGS) -c -o $@ $<
