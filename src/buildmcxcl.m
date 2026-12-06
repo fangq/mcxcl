@@ -74,8 +74,8 @@ fclose(fp);
 
 cflags = ' -g -pedantic -Wall -Wno-overlength-strings -O3 -DMCX_EMBED_CL -DMCX_OPENCL -DUSE_OPENCL -DUSE_OS_TIMER -std=c99 -DMCX_CONTAINER -c ';
 
-filelist = {'mcx_utils.c', 'mcx_tictoc.c', 'cjson/cJSON.c', 'mcx_host.cpp', ...
-            'mcx_shapes.c', 'mcxlabcl.cpp', 'mcx_mie.cpp', 'mcx_lang.c'};
+filelist = {'mcx_utils.c', 'mcx_tictoc.c', 'mcx_jdata.cpp', 'jdai/jdai_impl.cpp', 'mcx_host.cpp', ...
+            'mcx_shapes.cpp', 'mcxlabcl.cpp', 'mcx_mie.cpp', 'mcx_lang.c'};
 if (isfield(opt, 'filelist'))
     filelist = opt.filelist;
 end

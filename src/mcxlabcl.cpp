@@ -1841,11 +1841,7 @@ void mcx_set_field(const mxArray* root, const mxArray* item, int idx, Config* cf
             mexErrMsgTxt(T_("Unsupported language"));
         }
 
-        if (mcx_lang) {
-            cJSON_Delete(mcx_lang);
-        }
-
-        mcx_lang = cJSON_Parse(translations[idx]);
+        mcx_setlang(translations[idx]);
         printf("mcx.lang='%s';\n", langid);
     } else {
         printf("WARNING: redundant field '%s'\n", name);

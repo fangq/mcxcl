@@ -22,7 +22,7 @@ endif()
 #find_package(OpenMP REQUIRED)
 find_package(OpenCL REQUIRED)
 
-add_subdirectory(zmat)
+find_package(Threads REQUIRED)
 
 option(BUILD_MEX "Build mex" ON)
 # exact 64-bit fixed-point output sums (order-independent); OFF builds the float sums of the
@@ -76,10 +76,28 @@ add_custom_target(
 )
 
 # Add include directories
-include_directories(cjson ubj zmat zmat/easylzma zmat/easylzma/lzma ${OPENCL_INCLUDE_DIR})
+include_directories(${OPENCL_INCLUDE_DIR})
 
-# Add link directories
-link_directories(zmat)
+# jdai (jdai/jdai.hpp, one header): JSON, BJData and JData; its implementation is compiled once,
+# in jdai/jdai_impl.cpp, which MSVC needs /bigobj for
+set(JDAI_SRC mcx_jdata.cpp mcx_jdata.hpp jdai/jdai_impl.cpp jdai/jdai.hpp)
+if(MSVC)
+    set_source_files_properties(jdai/jdai_impl.cpp PROPERTIES COMPILE_OPTIONS /bigobj)
+endif()
+
+# mcxlab and pmcx (MCX_CONTAINER) read no files: they use jdai's JSON reader only (shapes,
+# translations), and the linker drops the rest of jdai (MSVC does so by default, /OPT:REF)
+function(mcx_drop_unused target)
+    target_compile_definitions(${target} PRIVATE JDAI_API= LZ4LIB_VISIBILITY=)  # jdai's (and LZ4's) C functions are not exported
+    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(${target} PRIVATE -ffunction-sections -fdata-sections -fvisibility=hidden)
+        if(APPLE)
+            set_property(TARGET ${target} APPEND_STRING PROPERTY LINK_FLAGS " -Wl,-dead_strip")
+        else()
+            set_property(TARGET ${target} APPEND_STRING PROPERTY LINK_FLAGS " -Wl,--gc-sections")
+        endif()
+    endif()
+endfunction()
 
 # Create mcx library
 add_library(mcxcl STATIC
@@ -87,7 +105,7 @@ add_library(mcxcl STATIC
     mcx_host.h
     mcx_utils.c
     mcx_utils.h
-    mcx_shapes.c
+    mcx_shapes.cpp
     mcx_shapes.h
     mcx_bench.h
     mcx_tictoc.c
@@ -98,10 +116,7 @@ add_library(mcxcl STATIC
     mcx_neurojson.h
     mcx_mie.cpp
     mcx_mie.h
-    cjson/cJSON.c
-    cjson/cJSON.h
-    ubj/ubj.h
-    ubj/ubjw.c
+    ${JDAI_SRC}
     )
 
 # Add all project units
@@ -117,8 +132,8 @@ set_target_properties(mcxcl-exe
 target_link_libraries(
     mcxcl-exe
     mcxcl
-    zmat
     OpenCL::OpenCL
+    Threads::Threads
     )
 
 add_dependencies(mcxcl clheader)
@@ -130,7 +145,7 @@ if (BUILD_PYTHON)
             mcx_host.h
             mcx_utils.c
             mcx_utils.h
-            mcx_shapes.c
+            mcx_shapes.cpp
             mcx_shapes.h
             mcx_bench.h
             mcx_tictoc.c
@@ -139,14 +154,14 @@ if (BUILD_PYTHON)
             mcx_lang.h
             mcx_mie.cpp
             mcx_mie.h
-            cjson/cJSON.c
-            cjson/cJSON.h
+            ${JDAI_SRC}
             pmcxcl.cpp
             )
     target_compile_definitions(_pmcxcl PUBLIC MCX_CONTAINER PYBIND11_VERSION_MAJOR)
 
-    target_link_libraries(_pmcxcl pybind11::module pybind11::lto pybind11::windows_extras OpenCL::OpenCL zmat)
+    target_link_libraries(_pmcxcl pybind11::module pybind11::lto pybind11::windows_extras OpenCL::OpenCL Threads::Threads)
 
+    mcx_drop_unused(_pmcxcl)
     pybind11_extension(_pmcxcl)
     pybind11_strip(_pmcxcl)
 
@@ -162,7 +177,7 @@ if(BUILD_MEX AND Matlab_FOUND)
             mcx_host.h
             mcx_utils.c
             mcx_utils.h
-            mcx_shapes.c
+            mcx_shapes.cpp
             mcx_shapes.h
             mcx_bench.h
             mcx_tictoc.c
@@ -171,11 +186,11 @@ if(BUILD_MEX AND Matlab_FOUND)
             mcx_lang.h
             mcx_mie.cpp
             mcx_mie.h
-            cjson/cJSON.c
-            cjson/cJSON.h
+            ${JDAI_SRC}
             )
 
     target_compile_definitions(mcxcl-matlab PUBLIC MCX_CONTAINER MATLAB_MEX_FILE USE_OPENCL MCX_OPENCL MCX_EMBED_CL)
+    mcx_drop_unused(mcxcl-matlab)
 
     if(${CMAKE_VERSION} VERSION_LESS "3.24.0")
             matlab_add_mex(
@@ -193,6 +208,7 @@ if(BUILD_MEX AND Matlab_FOUND)
     endif()
 
     target_compile_definitions(mcxlabcl PUBLIC MCX_CONTAINER MATLAB_MEX_FILE USE_OPENCL MCX_OPENCL MCX_EMBED_CL)
+    mcx_drop_unused(mcxlabcl)
 
     set_target_properties(mcxlabcl
             PROPERTIES OUTPUT_NAME ${CMAKE_SOURCE_DIR}/../mcxlabcl/mcxcl)

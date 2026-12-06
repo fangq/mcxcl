@@ -42,9 +42,9 @@ fi
 
 echo "== mcxcl"
 make clean
-# "static" links libstdc++, libgcc and libm statically, OpenCL dynamically; zmat's
-# threads need libpthread, which glibc 2.17 still keeps apart from libc
-make static USERLINKOPT="lib/libzmat.a -Wl,-Bdynamic -lpthread"
+# "static" links libstdc++, libgcc and libm statically, OpenCL dynamically; jdai's
+# compression threads need libpthread, which glibc 2.17 still keeps apart from libc
+make static USERLINKOPT="-Wl,-Bdynamic -lpthread"
 
 cd /src
 bash .github/linux_release_builder/check_glibc.sh bin/mcxcl mcxlabcl/mcxcl.mex mcxlabcl/mcxcl.mexa64

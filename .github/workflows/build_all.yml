@@ -115,7 +115,7 @@ jobs:
         run: |
           cd src
           if [[ "$RUNNER_OS" == "Windows" ]]; then
-            make mex CC=gcc CXX=g++ LDFLAGS="-static libzmat.a" EXTRALIB="-L/c/msys64/mingw64/lib -v"
+            make mex CC=gcc CXX=g++ LDFLAGS="-static" EXTRALIB="-L/c/msys64/mingw64/lib -v"
             objdump -p ../mcxlabcl/mcxcl.mexw* | grep "DLL Name:"
           elif [[ "$RUNNER_OS" == "macOS" ]]; then
             which mex
@@ -136,7 +136,7 @@ jobs:
             make CC=gcc-12 CXX=g++-12
             otool -L ../bin/mcxcl
           else
-            make CC=gcc CXX=g++ USERARFLAGS="-L/c/msys64/mingw64/lib libzmat.a"
+            make CC=gcc CXX=g++ USERARFLAGS="-L/c/msys64/mingw64/lib"
             objdump -p ../bin/mcxcl.exe | grep "DLL Name:"
           fi
       - name: Run tests and step-by-step trajectory tests on the POCL CPU OpenCL device (Ubuntu 24.04 only)

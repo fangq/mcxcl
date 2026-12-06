@@ -18,7 +18,7 @@ DOXY=doxygen
 BINARY=mcxcl
 OUTPUT_DIR=../bin
 DOCDIR=../doc
-INCLUDEDIRS=-Izmat -Izmat/easylzma -Izmat/easylzma/lzma -Iubj
+INCLUDEDIRS=
 
 CCOPT=-g -pedantic -Wall -Wno-overlength-strings -O3 -DUSE_OS_TIMER
 CPPOPT:=$(CCOPT) -Wno-variadic-macros
@@ -33,10 +33,8 @@ OMP=#-fopenmp
 OUTPUTFLAG:=-o
 XXD=xxd
 
-ZMATLIB    :=lib/libzmat.a
-# zmat deflates and inflates zlib/gzip in parallel with pthreads; after libzmat.a
-ZMATLINK   :=-lpthread
-USERLINKOPT?=$(ZMATLIB) $(ZMATLINK)
+# jdai (jdai/jdai.hpp: JSON, BJData, JData) deflates and inflates zlib/gzip on several threads
+USERLINKOPT?=-pthread
 DOXYCFG=mcx_doxygen.cfg
 
 #################################################################
@@ -44,7 +42,7 @@ DOXYCFG=mcx_doxygen.cfg
 #################################################################
 
 # Common files
-FILES_COMMON=mcx_utils mcx_lang mcx_tictoc mcxcl mcx_shapes mcx_neurojson mcx_mie cjson/cJSON ubj/ubjw
+FILES_COMMON=mcx_utils mcx_lang mcx_tictoc mcxcl mcx_shapes mcx_neurojson mcx_mie mcx_jdata jdai/jdai_impl
 
 # OpenCL-specific host code
 FILES_OCL=mcx_host
@@ -125,8 +123,6 @@ ifeq ($(findstring CYGWIN,$(PLATFORM)), CYGWIN)
   MEXCCOPT+=-DMX_COMPAT_32
   MEX        :=cmd /c mex.bat -v -f mexopts_msys2_gcc.xml
   DLLFLAG=
-  ZMATLIB    :=zmat/zmatlib.o zmat/miniz/miniz.o zmat/lz4/lz4.o zmat/lz4/lz4hc.o zmat/easylzma/*.o zmat/easylzma/lzma/*.o
-  USERLINKOPT:=$(ZMATLIB) $(ZMATLINK)
   MEXLINKLIBS="\$$LINKLIBS"
 else ifeq ($(findstring MINGW64,$(PLATFORM)), MINGW64)
   MW_MINGW64_LOC?=/c/msys64/usr
@@ -169,17 +165,26 @@ endif
 
 ifneq (,$(filter $(MAKECMDGOALS),mex oct))
   CCOPT+=-fPIC
+  # mcxlab uses jdai's JSON reader only (shapes, translations): the linker drops the rest
+  CCOPT+=-ffunction-sections -fdata-sections
+  CPPOPT+=-ffunction-sections -fdata-sections
+  # Octave exports every visible symbol of a .mex, which would keep all of jdai; mexFunction
+  # (mcxlabcl.cpp, compiled by mex/mkoctfile) stays visible
+  HIDEOPT=-fvisibility=hidden -DJDAI_API= -DLZ4LIB_VISIBILITY=
+  ifeq ($(findstring Darwin,$(PLATFORM)), Darwin)
+    GCLINKOPT=-Wl,-dead_strip
+  else
+    GCLINKOPT=-Wl,--gc-sections
+  endif
 endif
 
 ifeq ($(MAKECMDGOALS),mex)
-  FILES=mcx_host mcx_utils mcx_lang mcx_tictoc mcx_shapes mcx_mie cjson/cJSON
-  ZMATLIB=
+  FILES=mcx_host mcx_utils mcx_lang mcx_tictoc mcx_shapes mcx_mie mcx_jdata jdai/jdai_impl
   USERLINKOPT=
 endif
 
 ifeq ($(MAKECMDGOALS),oct)
-  FILES=mcx_host mcx_utils mcx_lang mcx_tictoc mcx_shapes mcx_mie cjson/cJSON
-  ZMATLIB=
+  FILES=mcx_host mcx_utils mcx_lang mcx_tictoc mcx_shapes mcx_mie mcx_jdata jdai/jdai_impl
   USERLINKOPT=
 endif
 
@@ -192,7 +197,7 @@ endif
 #################################################################
 
 mex:        AR=$(MEX)
-mex:        LINKOPT=CXXFLAGS='$$CXXFLAGS -g -DMCX_CONTAINER -DMATLAB_MEX_FILE $(CPPOPT) $(MEXCCOPT) $(USERCCFLAGS)' LINKLIBS="$(MEXLINKLIBS) $(MEXLINKOPT)" COMPFLAGS='' DEFINES='' CXXLIBS='$$CXXLIBS $(MEXLINKOPT) -L$(LIBOPENCLDIR) $(LIBOPENCL)'
+mex:        LINKOPT=CXXFLAGS='$$CXXFLAGS -g -DMCX_CONTAINER -DMATLAB_MEX_FILE $(CPPOPT) $(MEXCCOPT) $(USERCCFLAGS)' LINKLIBS="$(MEXLINKLIBS) $(MEXLINKOPT) $(GCLINKOPT)" COMPFLAGS='' DEFINES='' CXXLIBS='$$CXXLIBS $(MEXLINKOPT) -L$(LIBOPENCLDIR) $(LIBOPENCL)'
 mex oct:    OUTPUT_DIR=../mcxlabcl
 mex:        OUTPUTFLAG:=-output
 mex:        BINARY=mcxcl
@@ -204,7 +209,7 @@ OCT_LDFLAGS := $(shell mkoctfile -p LDFLAGS 2>/dev/null)
 
 oct:        BINARY=mcxcl.mex
 oct:        AR=XTRA_CFLAGS=' ' XTRA_CXXFLAGS=' ' CXXFLAGS='-std=c++11 $(CPPOPT) $(MEXCCOPT) $(USERCCFLAGS)' LDFLAGS='$(OCT_LDFLAGS) -g -L$(LIBOPENCLDIR) $(LIBOPENCL)' mkoctfile -v
-oct:        LINKOPT=--mex -DMATLAB_MEX_FILE mcxlabcl.cpp $(INCLUDEDIRS) $(MEXLINKOPT)
+oct:        LINKOPT=--mex -DMATLAB_MEX_FILE mcxlabcl.cpp $(INCLUDEDIRS) $(MEXLINKOPT) $(GCLINKOPT)
 
 #################################################################
 # Object lists
@@ -244,35 +249,34 @@ $(CLPROGRAM)$(CLHEADER): $(CLPROGRAM).cl
 mcx_utils$(OBJSUFFIX) mcx_host$(OBJSUFFIX): $(CLSOURCE)
 ## mcx_utils.c embeds the built-in benchmarks ##
 mcx_utils$(OBJSUFFIX): mcx_bench.h
+## the JSON/JData units use the jdai header; jdai_impl compiles its implementation once ##
+mcx_jdata$(OBJSUFFIX) mcx_shapes$(OBJSUFFIX): mcx_jdata.hpp jdai/jdai.hpp
+jdai/jdai_impl$(OBJSUFFIX): jdai/jdai.hpp
 
 ##  Compile .c files  ##
 %$(OBJSUFFIX): %.c
-	$(CC) $(INCLUDEDIRS) $(CCOPT) $(USERCCFLAGS) -c -o $@ $<
+	$(CC) $(INCLUDEDIRS) $(CCOPT) $(HIDEOPT) $(USERCCFLAGS) -c -o $@ $<
 
 ##  Compile .cpp files (for g++ compiled files)  ##
 %$(OBJSUFFIX): %.cpp
-	$(CXX) $(INCLUDEDIRS) $(CPPOPT) $(USERCCFLAGS) -c -o $@ $<
+	$(CXX) $(INCLUDEDIRS) $(CPPOPT) $(HIDEOPT) $(USERCCFLAGS) -c -o $@ $<
 
 #################################################################
 # Link
 #################################################################
 
-$(OUTPUT_DIR)/$(BINARY): makedirs $(CLSOURCE) $(ZMATLIB) $(OBJS)
+$(OUTPUT_DIR)/$(BINARY): makedirs $(CLSOURCE) $(OBJS)
 	@$(ECHO) "Linking $@ ..."
 	$(AR) $(OBJS) $(LINKOPT) $(OUTPUTFLAG) $(OUTPUT_DIR)/$(BINARY) $(USERLINKOPT)
 
 ##  Host unit tests (test/unit), linked with the same objects as mcxcl except its main() ##
 # the EXPECT_EXIT cases run OpenCL in a fork()ed child, which macOS kills unless
 # its Objective-C runtime (under the OpenCL framework) allows that; ignored elsewhere
-unittest: makedirs $(CLSOURCE) $(ZMATLIB) $(OBJS)
+unittest: makedirs $(CLSOURCE) $(OBJS)
 	$(CC) $(INCLUDEDIRS) $(CCOPT) $(USERCCFLAGS) -I. -c -o test_utils$(OBJSUFFIX) ../test/unit/test_utils.c
 	$(CC) $(INCLUDEDIRS) $(CCOPT) $(USERCCFLAGS) -I. -c -o test_main$(OBJSUFFIX) ../test/unit/test_main.c
 	$(AR) test_main$(OBJSUFFIX) test_utils$(OBJSUFFIX) $(filter-out mcxcl$(OBJSUFFIX),$(OBJS)) $(LINKOPT) $(OUTPUTFLAG) $(OUTPUT_DIR)/mcxcl_unittest$(EXESUFFIX) $(USERLINKOPT)
 	OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES $(OUTPUT_DIR)/mcxcl_unittest$(EXESUFFIX)
-
-# rebuild the bundled zmat when its sources change, or a stale libzmat.a lingers
-$(ZMATLIB): zmat/zmatlib.c zmat/zmatlib.h
-	-$(MAKE) -C zmat lib AR=ar CPPOPT="-O3 $(DLLFLAG)" CCOPT="-O3 $(DLLFLAG)" USERLINKOPT=
 
 #################################################################
 # Utilities
@@ -286,12 +290,10 @@ doc: makedocdir
 	$(DOXY) $(DOXYCFG)
 
 clean:
-	-$(MAKE) -C zmat clean
 	-rm -f $(OBJS) $(addsuffix $(OBJSUFFIX), $(FILES_OCL)) $(CLPROGRAM)$(CLHEADER)
 	-rm -f $(OUTPUT_DIR)/$(BINARY)$(EXESUFFIX)
 	-rm -f $(OUTPUT_DIR)/mcxcl$(EXESUFFIX)
 	-rm -f test_utils$(OBJSUFFIX) test_main$(OBJSUFFIX) $(OUTPUT_DIR)/mcxcl_unittest$(EXESUFFIX)
-	-rm -f $(ZMATLIB)
 
 xxd:
 	@if [ -z `which ${XXD}` ]; then \
