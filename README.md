@@ -640,7 +640,7 @@ except for the device options; the most useful ones are below.
 | `-l [1\|0\|none]`, `--log` | 1 (or `-l` alone): write the messages to `session.log`; 0: print them without the banner; none: print nothing, not even the progress bar |
 | `-G n`, `-G '0110'` or `-G 'name:N'`, `--gpu` | use device n (from 1, as numbered by `-L`), or several devices given as a 0/1 mask, or by name: `-G 'name:N'` is the N-th device whose name contains `name` (ignoring case), `-G name` the first, e.g. `-G 4070`, `-G radeon:2` |
 | `-W '50,30,20'`, `--workload` | relative share of photons for each selected device |
-| `-A 1/0`, `--autopilot` | choose the thread count, dispatch photons dynamically and use fast math (1, default), or use `-t`/`-T` with strict math (0) |
+| `-A 1/2/0`, `--autopilot` | choose the thread count, dispatch photons dynamically and use fast math (1, default), choose the thread count and use fast math but split photons statically (2, reproducible on the same device model), or use `-t`/`-T` with strict math (0) |
 | `-t num`, `--thread` / `-T num`, `--blocksize` | total threads and threads per work group when `-A 0` |
 | `-o 3`, `--optlevel` | kernel optimization level, 0 (none) to 3 |
 | `-J '-D...'`, `--compileropt` | extra OpenCL compiler options, e.g. `-DMCX_GPU_DEBUG` (print each step) or `-cl-nv-verbose` (register counts on NVIDIA) |
@@ -1216,7 +1216,9 @@ Performance and best practices
 -   **Use `-A 0` to reproduce a run exactly.** With dynamic dispatch and fast math, two
     runs with the same seed agree statistically but not bit by bit. For identical
     results, use `-A 0` and keep the seed, `-t` and `-T` unchanged; saving or replaying
-    seeds always uses strict math and static dispatch.
+    seeds always uses strict math and static dispatch. `-A 2` keeps the automatic thread
+    count and fast math but splits photons statically, which reproduces a run on the
+    same device and driver.
 -   **Expect a short startup delay.** The kernel is compiled for the device each time
     mcxcl starts; this takes from a fraction of a second to a few seconds.
 -   **Avoid GPU timeouts.** A GPU that also drives a display may be reset by the OS

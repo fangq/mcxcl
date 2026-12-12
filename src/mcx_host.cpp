@@ -1010,8 +1010,9 @@ void mcx_run_simulation(Config* cfg, float* fluence, float* totalenergy) {
          *  static photon-per-thread split makes every warp wait for its unluckiest lane.  Letting
          *  the threads of a block draw from a shared counter removes that tail.  Replay needs the
          *  static thread->photon mapping to index the saved seed/weight arrays, and -A 0 keeps it
-         *  so that a fixed seed reproduces each thread's photon trajectories exactly. */
-        if (cfg->seed != SEED_FROM_FILE && cfg->autopilot) {
+         *  so that a fixed seed reproduces each thread's photon trajectories exactly; -A 2 sizes the
+         *  threads automatically, like -A 1, but keeps the static split for the same reason. */
+        if (cfg->seed != SEED_FROM_FILE && cfg->autopilot == 1) {
             snprintf(opt + strlen(opt), MAX_JIT_OPT_LEN - strlen(opt), "%s ", "-DGROUP_LOAD_BALANCE");
         }
 

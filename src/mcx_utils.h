@@ -234,7 +234,7 @@ typedef struct MCXConfig {
     char zipconst;               /**<--jdata const: 1 to store chunks of one value as that number*/
     char srctype;                /**<0:pencil,1:isotropic,2:cone,3:gaussian,4:planar,5:pattern,\
                                          6:fourier,7:arcsine,8:disk,9:fourierx,10:fourierx2d,11:zgaussian,12:line,13:slit*/
-    char autopilot;              /**<1 optimal setting for dedicated card, 2, for non dedicated card*/
+    char autopilot;              /**<0 use nthread/nblocksize; 1 auto thread/block sizes, dynamic photon dispatch; 2 auto sizes, static split*/
     char outputtype;             /**<'X' output is flux, 'F' output is fluence, 'E' energy deposit*/
     char outputformat;           /**<'mc2' output is text, 'nii': binary, 'img': regular json, 'ubj': universal binary json*/
     float minenergy;             /**<minimum energy to propagate photon*/
