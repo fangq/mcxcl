@@ -34,7 +34,11 @@ jobs:
       - name: Install dependencies (MacOS only)
         if: ${{ runner.os == 'macOS' }}
         run: |
-          brew install octave
+          # no Octave on Intel macOS: Homebrew has no bottles for it (Tier 3 since 2026-09), and
+          # building Octave and its dependencies from source takes hours and fails; MATLAB mex only
+          if [[ "$RUNNER_ARCH" != "X64" ]]; then
+            brew install octave
+          fi
           brew install gcc@12
           #brew install upx
       - name: Install dependencies (Windows only)
@@ -80,6 +84,7 @@ jobs:
           rm -rf src/*.c
           git checkout src/*.c
       - name: Build mcxlabcl for Octave
+        if: ${{ matrix.os != 'macos-15-intel' }}
         run: |
           cd src
           which gcc
@@ -197,7 +202,7 @@ jobs:
       - name: Create package folder
         run: |
           mkdir packages
-          mkdir -p mcxlabcl/octave/${{ env.OCTAVE_ARCH }}
+          if [ -n "${{ env.OCTAVE_ARCH }}" ]; then mkdir -p mcxlabcl/octave/${{ env.OCTAVE_ARCH }}; fi
       - name: Create release tag
         run: perl -e "print 'RELEASE_TAG='. lc('${{ runner.os }}-${{ runner.arch }}-github-latest')" >> $GITHUB_ENV
       - name: Zip mcxlabcl
@@ -207,7 +212,8 @@ jobs:
           if [[ "$RUNNER_OS" != "macOS" ]]; then
             strip --strip-unneeded mcxlabcl/mcxcl.mex* || true
           fi
-          mv mcxlabcl/mcxcl.mex mcxlabcl/octave/${{ env.OCTAVE_ARCH }}
+          # no Octave mex on Intel macOS (see the dependencies step)
+          if [ -f mcxlabcl/mcxcl.mex ]; then mv mcxlabcl/mcxcl.mex mcxlabcl/octave/${{ env.OCTAVE_ARCH }}; fi
           # the helper functions of mcx's utils/ (newer than mcxcl's copy) as mcxlabcl's private folder:
           # mcxlabcl.m calls mcxdetphoton and others, so the package works without utils/ on the path
           rm -rf mcxlabcl/private mcxsrc
